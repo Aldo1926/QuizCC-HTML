@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Quiz Complessità</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #2563eb;
+    --accent-glow: #3b82f680;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --font: 'Segoe UI', system-ui, sans-serif;
+    --mono: 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); }
+  
+  /* SCREENS */
+  .screen { display: none; min-height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* HOME */
+  #home { align-items: center; justify-content: center; padding: 2rem; gap: 1.5rem; }
+  .logo { text-align: center; margin-bottom: 0.5rem; }
+  .logo h1 { font-size: 2rem; font-weight: 800; letter-spacing: -1px; }
+  .logo h1 span { color: var(--accent); }
+  .logo p { color: var(--muted); font-size: 0.9rem; margin-top: 0.3rem; }
+  .home-btn { width: 100%; max-width: 360px; padding: 1rem 1.5rem; border: none; border-radius: 12px; font-size: 1rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.8rem; transition: all 0.2s; }
+  .home-btn .icon { font-size: 1.4rem; width: 2rem; text-align: center; }
+  .home-btn .label { flex: 1; text-align: left; }
+  .home-btn .sub { font-size: 0.75rem; font-weight: 400; opacity: 0.7; display: block; }
+  .home-btn.primary { background: var(--accent); color: white; }
+  .home-btn.primary:hover { background: #1d4ed8; transform: translateY(-1px); box-shadow: 0 4px 20px var(--accent-glow); }
+  .home-btn.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .home-btn.secondary:hover { background: var(--surface); transform: translateY(-1px); }
+  .stats-bar { display: flex; gap: 1rem; color: var(--muted); font-size: 0.8rem; }
+  .stats-bar span { color: var(--text); font-weight: 700; }
+
+  /* QUIZ */
+  #quiz { padding: 0; }
+  .quiz-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.8rem 1rem; position: sticky; top: 0; z-index: 10; }
+  .quiz-top { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.5rem; }
+  .back-btn { background: none; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 0.2rem; }
+  .progress-label { font-size: 0.85rem; color: var(--muted); flex: 1; text-align: right; }
+  .progress-label span { color: var(--text); font-weight: 700; }
+  .progress-bar-track { height: 4px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.4s ease; }
+  
+  .quiz-body { flex: 1; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 1.2rem; overflow-y: auto; }
+  .question-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.2rem; font-family: var(--mono); font-size: 1rem; line-height: 1.6; }
+  .phase-badge { font-size: 0.7rem; font-family: var(--font); font-weight: 600; background: var(--surface2); color: var(--muted); padding: 0.2rem 0.6rem; border-radius: 99px; display: inline-block; margin-bottom: 0.6rem; }
+  .phase-badge.review { color: var(--yellow); border: 1px solid var(--yellow)40; background: var(--yellow)10; }
+
+  .answer-btns { display: flex; gap: 0.8rem; }
+  .ans-btn { flex: 1; padding: 1rem; border: 2px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; font-family: var(--mono); }
+  .ans-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent)15; transform: translateY(-2px); }
+  .ans-btn.correct { border-color: var(--green); background: var(--green)20; color: var(--green); }
+  .ans-btn.wrong { border-color: var(--red); background: var(--red)20; color: var(--red); }
+  .ans-btn:disabled { cursor: not-allowed; }
+
+  .feedback-box { border-radius: 12px; padding: 1rem; font-size: 0.95rem; line-height: 1.5; display: none; }
+  .feedback-box.show { display: block; }
+  .feedback-box.correct-fb { background: var(--green)15; border: 1px solid var(--green)40; }
+  .feedback-box.wrong-fb { background: var(--red)15; border: 1px solid var(--red)40; }
+  .feedback-icon { font-size: 1.2rem; margin-bottom: 0.4rem; }
+  .feedback-reason { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; font-family: var(--mono); line-height: 1.5; }
+
+  .next-btn { padding: 1rem; background: var(--accent); color: white; border: none; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+  .next-btn:hover { background: #1d4ed8; }
+  .next-btn:disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; }
+
+  /* RIEPILOGO */
+  #summary { padding: 0; }
+  .summary-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem; display: flex; align-items: center; gap: 1rem; position: sticky; top: 0; z-index: 10; }
+  .summary-header h2 { flex: 1; font-size: 1.1rem; }
+  .summary-body { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0; }
+  .summary-nav { display: flex; gap: 0.5rem; padding: 0.8rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 57px; z-index: 9; }
+  .filter-btn { flex: 1; padding: 0.5rem; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 8px; font-size: 0.75rem; cursor: pointer; transition: all 0.15s; }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+  .summary-item { border-bottom: 1px solid var(--border); padding: 1rem 0; }
+  .summary-q { font-family: var(--mono); font-size: 0.85rem; color: var(--text); margin-bottom: 0.5rem; line-height: 1.5; }
+  .summary-ans { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .summary-ans .tag { font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.7rem; border-radius: 99px; font-family: var(--mono); }
+  .tag-si { background: var(--green)20; color: var(--green); }
+  .tag-no { background: var(--red)20; color: var(--red); }
+  .tag-altro { background: var(--yellow)20; color: var(--yellow); }
+  .summary-reason { color: var(--muted); font-size: 0.78rem; font-family: var(--mono); line-height: 1.5; margin-top: 0.4rem; }
+  .wrong-count { font-size: 0.72rem; color: var(--red); font-weight: 700; }
+
+  /* ARGOMENTI */
+  #topics { padding: 0; }
+  .topics-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem; display: flex; align-items: center; gap: 1rem; position: sticky; top: 0; z-index: 10; }
+  .topics-header h2 { flex: 1; font-size: 1.1rem; }
+  .topics-body { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .topic-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.2rem; cursor: pointer; display: flex; align-items: center; gap: 1rem; transition: all 0.15s; }
+  .topic-card:hover { border-color: var(--accent); background: var(--accent)08; }
+  .topic-badge { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; flex-shrink: 0; font-family: var(--mono); text-align: center; line-height: 1.2; }
+  .topic-info h3 { font-size: 0.95rem; font-weight: 700; }
+  .topic-info p { font-size: 0.75rem; color: var(--muted); }
+  .topic-arrow { color: var(--muted); margin-left: auto; }
+
+  /* RISPOSTE */
+  #answers { padding: 0; }
+  .answers-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem; display: flex; align-items: center; gap: 1rem; position: sticky; top: 0; z-index: 10; }
+  .answers-header h2 { flex: 1; font-size: 1.1rem; }
+  .ans-filter-bar { display: flex; gap: 0.5rem; padding: 0.8rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 57px; z-index: 9; }
+  .ans-filter-btn { flex: 1; padding: 0.6rem; border: 1px solid var(--border); background: transparent; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.15s; font-family: var(--mono); }
+  .ans-filter-btn.si { color: var(--green); }
+  .ans-filter-btn.no { color: var(--red); }
+  .ans-filter-btn.altro { color: var(--yellow); }
+  .ans-filter-btn.active.si { background: var(--green)20; border-color: var(--green); }
+  .ans-filter-btn.active.no { background: var(--red)20; border-color: var(--red); }
+  .ans-filter-btn.active.altro { background: var(--yellow)20; border-color: var(--yellow); }
+  .answers-body { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0; }
+  .answer-item { border-bottom: 1px solid var(--border); padding: 0.8rem 0; }
+  .answer-q { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); margin-bottom: 0.3rem; line-height: 1.5; }
+
+  /* TIPS */
+  #tips { padding: 0; }
+  .tips-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem; display: flex; align-items: center; gap: 1rem; position: sticky; top: 0; z-index: 10; }
+  .tips-header h2 { flex: 1; font-size: 1.1rem; }
+  .tips-body { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+  .tip-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.2rem; }
+  .tip-card h3 { font-size: 0.85rem; font-weight: 700; color: var(--accent); margin-bottom: 0.5rem; }
+  .tip-card p { font-size: 0.82rem; color: var(--muted); line-height: 1.6; font-family: var(--mono); }
+  .tip-card strong { color: var(--text); }
+  .tip-example { margin-top: 0.5rem; background: var(--surface2); border-radius: 8px; padding: 0.6rem 0.8rem; font-size: 0.78rem; font-family: var(--mono); color: var(--muted); border-left: 3px solid var(--accent); }
+
+  /* REGOLE */
+  #rules { padding: 0; }
+  .rules-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem; display: flex; align-items: center; gap: 1rem; position: sticky; top: 0; z-index: 10; }
+  .rules-header h2 { flex: 1; font-size: 1.1rem; }
+  .rules-body { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .rule-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .rule-header { padding: 0.8rem 1rem; cursor: pointer; display: flex; align-items: center; gap: 0.8rem; user-select: none; }
+  .rule-header:hover { background: var(--surface2); }
+  .rule-cat { font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 99px; background: var(--accent)20; color: var(--accent); }
+  .rule-title { flex: 1; font-size: 0.9rem; font-weight: 600; font-family: var(--mono); }
+  .rule-toggle { color: var(--muted); font-size: 0.8rem; }
+  .rule-body { display: none; padding: 0.8rem 1rem; border-top: 1px solid var(--border); }
+  .rule-body.open { display: block; }
+  .rule-body ul { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+  .rule-body li { font-size: 0.8rem; font-family: var(--mono); color: var(--muted); padding: 0.3rem 0.5rem; border-radius: 6px; background: var(--surface2); line-height: 1.5; }
+  .rule-body li strong { color: var(--text); }
+
+  /* CHECKPOINT MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: #000a; z-index: 100; display: none; align-items: center; justify-content: center; padding: 1rem; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.5rem; max-width: 360px; width: 100%; }
+  .modal h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+  .modal p { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.2rem; line-height: 1.5; }
+  .modal-btns { display: flex; flex-direction: column; gap: 0.6rem; }
+  .modal-btns button { padding: 0.9rem; border: none; border-radius: 10px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+  .modal-btns .btn-resume { background: var(--accent); color: white; }
+  .modal-btns .btn-restart { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+  /* COMPLETED */
+  #completed { align-items: center; justify-content: center; padding: 2rem; gap: 1.2rem; text-align: center; }
+  .completed-icon { font-size: 4rem; }
+  #completed h2 { font-size: 1.5rem; }
+  #completed p { color: var(--muted); font-size: 0.9rem; }
+  .score-display { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 320px; }
+  .score-num { font-size: 3rem; font-weight: 900; color: var(--green); font-family: var(--mono); }
+  .score-label { color: var(--muted); font-size: 0.85rem; }
+
+  /* Utility */
+  .section-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 0.8rem 0 0.3rem; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- CHECKPOINT MODAL -->
+<div class="modal-overlay" id="checkpointModal">
+  <div class="modal">
+    <h3>⏸ Quiz in corso</h3>
+    <p id="checkpointInfo">Hai una sessione salvata. Vuoi continuare da dove eri rimasto?</p>
+    <div class="modal-btns">
+      <button class="btn-resume" onclick="resumeFromCheckpoint()">▶ Continua</button>
+      <button class="btn-restart" onclick="startFresh()">🔄 Ricomincia da capo</button>
+    </div>
+  </div>
+</div>
+
+<!-- HOME -->
+<div class="screen active" id="home">
+  <div class="logo">
+    <h1>Quiz <span>Complessità</span></h1>
+    <p>Teoria della Complessità Computazionale</p>
+  </div>
+  <div id="homeStats" class="stats-bar" style="display:none">
+    <div>Completate: <span id="statDone">0</span></div>
+    <div>Sbagliate: <span id="statWrong">0</span></div>
+  </div>
+  <button class="home-btn primary" onclick="startQuiz()">
+    <span class="icon">▶</span>
+    <span class="label">Inizia Quiz<span class="sub">Tutte le domande in ordine casuale</span></span>
+  </button>
+  <button class="home-btn secondary" onclick="goScreen('summary')">
+    <span class="icon">📋</span>
+    <span class="label">Riepilogo<span class="sub">Tutte le domande con risposte</span></span>
+  </button>
+  <button class="home-btn secondary" onclick="goScreen('topics')">
+    <span class="icon">🗂</span>
+    <span class="label">Per Argomento<span class="sub">Ripeti per classe di complessità</span></span>
+  </button>
+  <button class="home-btn secondary" onclick="goScreen('answers')">
+    <span class="icon">✅</span>
+    <span class="label">Risposte<span class="sub">Filtra per Sì / No / Altro</span></span>
+  </button>
+  <button class="home-btn secondary" onclick="goScreen('tips')">
+    <span class="icon">💡</span>
+    <span class="label">Tips & Pattern<span class="sub">Strategie per rispondere</span></span>
+  </button>
+  <button class="home-btn secondary" onclick="goScreen('rules')">
+    <span class="icon">📐</span>
+    <span class="label">Regole<span class="sub">Tutti i teoremi e inclusioni</span></span>
+  </button>
+</div>
+
+<!-- QUIZ -->
+<div class="screen" id="quiz">
+  <div class="quiz-header">
+    <div class="quiz-top">
+      <button class="back-btn" onclick="exitQuiz()">←</button>
+      <span id="quizTitle" style="font-size:0.85rem;font-weight:700;color:var(--muted)">Quiz</span>
+      <span class="progress-label">Domanda <span id="qNum">1</span>/<span id="qTotal">60</span></span>
+    </div>
+    <div class="progress-bar-track"><div class="progress-bar-fill" id="progressFill" style="width:0%"></div></div>
+  </div>
+  <div class="quiz-body">
+    <div id="phaseBadge" class="phase-badge">Giro 1</div>
+    <div class="question-card" id="questionText">...</div>
+    <div class="answer-btns">
+      <button class="ans-btn" id="btnSI" onclick="checkAnswer('SI')">SI</button>
+      <button class="ans-btn" id="btnNO" onclick="checkAnswer('NO')">NO</button>
+      <button class="ans-btn" id="btnALTRO" onclick="checkAnswer('ALTRO')">ALTRO</button>
+    </div>
+    <div class="feedback-box" id="feedbackBox">
+      <div class="feedback-icon" id="feedbackIcon"></div>
+      <div id="feedbackText"></div>
+      <div class="feedback-reason" id="feedbackReason"></div>
+    </div>
+    <button class="next-btn" id="nextBtn" onclick="nextQuestion()" disabled>Avanti →</button>
+  </div>
+</div>
+
+<!-- COMPLETED -->
+<div class="screen" id="completed">
+  <div class="completed-icon">🎉</div>
+  <h2>Quiz Completato!</h2>
+  <p>Sei stato Bonattizzato</p>
+  <div class="score-display">
+    <div class="score-num" id="finalScore">—</div>
+    <div class="score-label">domande corrette al primo tentativo</div>
+  </div>
+  <button class="home-btn primary" onclick="goScreen('home')" style="max-width:320px">🏠 Torna alla Home</button>
+</div>
+
+<!-- RIEPILOGO -->
+<div class="screen" id="summary">
+  <div class="summary-header">
+    <button class="back-btn" onclick="goScreen('home')">←</button>
+    <h2>Riepilogo</h2>
+  </div>
+  <div class="summary-nav">
+    <button class="filter-btn active" onclick="setSummaryFilter('all',this)">Tutte</button>
+    <button class="filter-btn" onclick="setSummaryFilter('wrong',this)">Sbagliate</button>
+    <button class="filter-btn" onclick="setSummaryFilter('correct',this)">Corrette</button>
+  </div>
+  <div class="summary-body" id="summaryBody"></div>
+</div>
+
+<!-- ARGOMENTI -->
+<div class="screen" id="topics">
+  <div class="topics-header">
+    <button class="back-btn" onclick="goScreen('home')">←</button>
+    <h2>Per Argomento</h2>
+  </div>
+  <div class="topics-body" id="topicsBody"></div>
+</div>
+
+<!-- RISPOSTE -->
+<div class="screen" id="answers">
+  <div class="answers-header">
+    <button class="back-btn" onclick="goScreen('home')">←</button>
+    <h2>Risposte</h2>
+  </div>
+  <div class="ans-filter-bar">
+    <button class="ans-filter-btn si active" onclick="setAnswerFilter('SI',this)">SI</button>
+    <button class="ans-filter-btn no" onclick="setAnswerFilter('NO',this)">NO</button>
+    <button class="ans-filter-btn altro" onclick="setAnswerFilter('ALTRO',this)">ALTRO</button>
+  </div>
+  <div class="answers-body" id="answersBody"></div>
+</div>
+
+<!-- TIPS -->
+<div class="screen" id="tips">
+  <div class="tips-header">
+    <button class="back-btn" onclick="goScreen('home')">←</button>
+    <h2>Tips & Pattern</h2>
+  </div>
+  <div class="tips-body">
+    <div class="tip-card">
+      <h3>📌 "È falso che X ⊆ Y" → controlla la catena</h3>
+      <p>Quando la domanda dice <strong>"è falso che A ⊆ B"</strong>, rispondi <strong>NO</strong> se l'inclusione è vera nella catena standard, <strong>SI</strong> se è falsa.</p>
+      <div class="tip-example">Catena base: L ⊆ NL ⊆ P ⊆ NP ⊆ PSPACE ⊆ EXP ⊂ 2EXP ⊂ 3EXP ⊂ 4EXP</div>
+    </div>
+    <div class="tip-card">
+      <h3>📌 "Solo se X = Y" → risposta ALTRO</h3>
+      <p>Quando l'affermazione è vera <strong>solo sotto ipotesi di collasso</strong> della gerarchia (P=NP, NP=coNP, ecc.), la risposta è quasi sempre <strong>ALTRO</strong>.</p>
+      <div class="tip-example">Es: "Esiste una riduzione da coQSAT₁ a 3-Col?" → ALTRO (solo se NP = coNP)</div>
+    </div>
+    <div class="tip-card">
+      <h3>📌 Riduzione A ≤ B: controlla le classi</h3>
+      <p>Una riduzione da A a B esiste se <strong>classe(A) ⊆ classe(B)</strong>. Se A è in una classe più alta di B, la riduzione implicherebbe un collasso → ALTRO.</p>
+      <div class="tip-example">coQSAT₂ (Π₂P) → 2-SAT (P): NO, implicherebbe Π₂P ⊆ P</div>
+    </div>
+    <div class="tip-card">
+      <h3>📌 "Deterministico ⊆ Nondeterministico" → sempre SI</h3>
+      <p>Ogni classe deterministica è sempre contenuta nella corrispondente nondeterministica: <strong>P ⊆ NP</strong>, <strong>PSPACE ⊆ NPSPACE</strong>, <strong>L ⊆ NL</strong>, ecc.</p>
+    </div>
+    <div class="tip-card">
+      <h3>📌 Teorema di Savitch → NPSPACE = PSPACE</h3>
+      <p>Ogni volta che vedi NPSPACE ⊆ PSPACE o PSPACE ⊆ NPSPACE → risposta <strong>SI</strong> (sono uguali per Savitch).</p>
+    </div>
+    <div class="tip-card">
+      <h3>📌 Speedup lineare per spazio → sempre SI</h3>
+      <p>SPACE(f(n)) = SPACE(ε·f(n)+2) per ogni ε &gt; 0. Qualsiasi riduzione costante dello spazio (1/150, 1/345, 1/722...) è possibile → <strong>SI</strong>.</p>
+    </div>
+    <div class="tip-card">
+      <h3>📌 BQP ⊆ PSPACE</h3>
+      <p>I problemi quantistici a errore limitato possono essere simulati in <strong>spazio polinomiale</strong> (non esponenziale) su macchine classiche.</p>
+    </div>
+    <div class="tip-card">
+      <h3>📌 Funzioni one-way ↔ P ≠ UP (non P ≠ NP)</h3>
+      <p>Sapere P ≠ NP <strong>non dice nulla</strong> sulle funzioni one-way. Serve P ≠ UP. Risposta → <strong>NO</strong> quando si chiede se P ≠ NP implica one-way.</p>
+    </div>
+    <div class="tip-card">
+      <h3>📌 Catena PH</h3>
+      <p>PH non collassa a meno di coincidenze eccezionali: <strong>Σ₁P ⊆ Π₂P ⊆ Σ₃P ⊆ Π₃P ⊆ Σ₄P</strong> ecc. NP = Σ₁P, coNP = Π₁P.</p>
+      <div class="tip-example">BPP ⊆ Σ₂P ⊆ PH ⊆ PSPACE ⊆ EXP</div>
+    </div>
+    <div class="tip-card">
+      <h3>📌 PP vs BPP: amplificazione errore</h3>
+      <p>In <strong>BPP</strong> l'errore si riduce in tempo polinomiale (ripetizioni). In <strong>PP</strong> il gap può essere arbitrariamente piccolo → <strong>NO</strong> per amplificazione efficiente.</p>
+    </div>
+  </div>
+</div>
+
+<!-- REGOLE -->
+<div class="screen" id="rules">
+  <div class="rules-header">
+    <button class="back-btn" onclick="goScreen('home')">←</button>
+    <h2>Regole & Teoremi</h2>
+  </div>
+  <div class="rules-body" id="rulesBody"></div>
+</div>
+
+<script>
+const QUESTIONS = [
+  { question: "TIME(n³) ⊆ EXP ?", answer: "SI", reason: "Ogni polinomio è minore di un esponenziale ⇒ TIME(n³) ⊆ EXP.", topic: "Classi Base", subtopic: "TIME/EXP" },
+  { question: "TIME(n³) ⊆ P ?", answer: "SI", reason: "P = ⋃ TIME(n^k), quindi contiene TIME(n³).", topic: "Classi Base", subtopic: "P/TIME" },
+  { question: "EXP ⊆ P ?", answer: "NO", reason: "Per gerarchia temporale: P ⊂ EXP.", topic: "Classi Base", subtopic: "P/EXP" },
+  { question: "P ⊆ NTIME(n^k) ?", answer: "SI", reason: "Deterministico ⊆ non deterministico.", topic: "Classi Base", subtopic: "P/NP" },
+  { question: "NTIME(n^k) ⊆ P ?", answer: "ALTRO", reason: "Problema aperto (equivalente a P vs NP).", topic: "Classi Base", subtopic: "P/NP" },
+  { question: "NTIME(n^k) ⊆ NP ?", answer: "SI", reason: "NP = ⋃ NTIME(n^k).", topic: "Classi Base", subtopic: "NP" },
+  { question: "TIME(2^{n²}) ⊆ EXP ?", answer: "SI", reason: "EXP contiene TIME(2^{n^k}).", topic: "Classi Esponenziali", subtopic: "EXP/NEXP" },
+  { question: "NTIME(n²) ⊆ EXP ?", answer: "SI", reason: "Il non determinismo si simula in tempo esponenziale.", topic: "Classi Esponenziali", subtopic: "EXP/NEXP" },
+  { question: "PSPACE ⊆ SPACE(n^k) ?", answer: "NO", reason: "PSPACE è unione di tutti gli SPACE(n^k), non uno solo.", topic: "PSPACE & Spazio", subtopic: "PSPACE" },
+  { question: "PSPACE ⊆ NPSPACE ?", answer: "SI", reason: "Deterministico ⊆ non deterministico.", topic: "PSPACE & Spazio", subtopic: "Savitch" },
+  { question: "SPACE(2ⁿ) ⊆ SPACE(2^{n²}) ?", answer: "SI", reason: "2ⁿ ≤ 2^{n²} ⇒ più spazio.", topic: "PSPACE & Spazio", subtopic: "Gerarchia Spazio" },
+  { question: "SPACE(n) ⊆ NSPACE(n) ?", answer: "SI", reason: "Deterministico ⊆ non deterministico.", topic: "PSPACE & Spazio", subtopic: "Det/Nondet" },
+  { question: "NPSPACE ⊆ PSPACE ?", answer: "SI", reason: "Teorema di Savitch ⇒ NPSPACE = PSPACE.", topic: "PSPACE & Spazio", subtopic: "Savitch" },
+  { question: "TIME(n^k) ⊆ PSPACE ?", answer: "SI", reason: "Il tempo limita lo spazio.", topic: "PSPACE & Spazio", subtopic: "PSPACE" },
+  { question: "PSPACE ⊆ EXP ?", answer: "SI", reason: "Lo spazio polinomiale si simula in tempo esponenziale.", topic: "PSPACE & Spazio", subtopic: "PSPACE/EXP" },
+  { question: "NP ⊆ PSPACE ?", answer: "SI", reason: "NTIME(n^k) ⊆ SPACE(n^k).", topic: "PSPACE & Spazio", subtopic: "NP/PSPACE" },
+  { question: "L ⊆ NL ⊆ P ⊆ NP ⊆ PSPACE ?", answer: "SI", reason: "Catena standard delle classi di complessità.", topic: "Classi Base", subtopic: "Catena" },
+  { question: "È falso che Σ₄P non sia strettamente contenuto in 3-EXP?", answer: "NO", reason: "Si ha PH ⊆ PSPACE ⊆ EXP ⊂ 2EXP ⊂ 3EXP. Σ₄P ⊆ PH ⊆ EXP ⊂ 3EXP, quindi Σ₄P è strettamente contenuto in 3-EXP. La frase dice che NON è strettamente contenuto, ma è falso.", topic: "Gerarchia Polinomiale", subtopic: "PH/EXP" },
+  { question: "Esiste una riduzione da coQSAT₂ a 2-SAT?", answer: "NO", reason: "coQSAT₂ è Π₂P-completo, mentre 2-SAT è in P. Una riduzione Π₂P ≤ P implicherebbe collasso della gerarchia polinomiale fino a P.", topic: "Riduzioni", subtopic: "Riduzioni/Collasso" },
+  { question: "Se Σ₄P = Π₄P, allora Σ₄P non è strettamente contenuto in Π₄P?", answer: "SI", reason: "Se Σ₄P = Π₄P, le due classi coincidono, quindi non esiste contenimento stretto. Implica collasso della gerarchia al livello 4.", topic: "Gerarchia Polinomiale", subtopic: "Collasso PH" },
+  { question: "PSPACE ⊆ 3-EXP?", answer: "SI", reason: "Vale PH ⊆ PSPACE ⊆ EXP ⊂ 2EXP ⊂ 3EXP, quindi PSPACE è contenuto in 3-EXP.", topic: "Classi Esponenziali", subtopic: "PSPACE/kEXP" },
+  { question: "P ≠ 4-EXP?", answer: "SI", reason: "P ⊆ EXP ⊂ 2EXP ⊂ 3EXP ⊂ 4EXP, quindi P è strettamente più piccolo di 4-EXP.", topic: "Classi Esponenziali", subtopic: "kEXP" },
+  { question: "Il controllo di validità di una formula del primo ordine è in RE?", answer: "SI", reason: "La validità del primo ordine è semi-decidibile: si può enumerare una dimostrazione, quindi appartiene a RE.", topic: "Decidibilità & RE", subtopic: "RE/coRE" },
+  { question: "Se un problema è in NSPACE(f(n)) allora è in TIME(k^(log n + f(n)))?", answer: "SI", reason: "Vale la simulazione spazio→tempo: NSPACE(f(n)) ⊆ TIME(k^{f(n)}), includendo il costo di codifica si ottiene TIME(k^{log n + f(n)}).", topic: "PSPACE & Spazio", subtopic: "Simulazione" },
+  { question: "3-COL non è 3-EXP-hard?", answer: "SI", reason: "3-COL è NP-completo, quindi molto più basso di 3-EXP. Se fosse 3-EXP-hard avremmo 3EXP ⊆ NP, collasso enorme.", topic: "Completezza & Hardness", subtopic: "NP-completi" },
+  { question: "Se VALIDITY è riducibile a TSP(d), allora EXACT TSP non è Σ₂P-completo?", answer: "NO", reason: "VALIDITY è coNP-completo e TSP(d) è NP-completo. Se coNP ⊆ NP allora NP = coNP (collasso livello 1), ma non implica nulla sulla Σ₂P-completezza di EXACT TSP.", topic: "Riduzioni", subtopic: "TSP/Collasso" },
+  { question: "NPSPACE ⊂ Π₁P?", answer: "NO", reason: "Per Savitch: NPSPACE = PSPACE. Π₁P = coNP e non è plausibile PSPACE ⊆ coNP.", topic: "PSPACE & Spazio", subtopic: "Savitch" },
+  { question: "Le risposte a TSP(d) ammettono certificati succinti?", answer: "SI", reason: "TSP(d) è NP-completo, quindi i certificati (tour Hamiltoniani) sono di lunghezza polinomiale, quindi succinti.", topic: "Completezza & Hardness", subtopic: "NP-completi" },
+  { question: "Per problemi in PP esiste sempre un metodo polinomiale per ridurre l'errore?", answer: "NO", reason: "In BPP l'amplificazione dell'errore è standard, ma in PP il gap può essere arbitrariamente piccolo. La riduzione dell'errore è garantita solo se vale PP = BPP.", topic: "Classi Probabilistiche", subtopic: "PP/BPP" },
+  { question: "QSAT₁ non appartiene a Σ₄P?", answer: "NO", reason: "QSAT₁ = SAT = Σ₁P-completo e Σ₁P ⊆ Σ₂P ⊆ Σ₃P ⊆ Σ₄P, quindi appartiene sicuramente a Σ₄P.", topic: "Gerarchia Polinomiale", subtopic: "QSAT" },
+  { question: "TSP(d) è Π₁P-hard?", answer: "ALTRO", reason: "Π₁P = coNP e TSP(d) è NP-completo. Se fosse Π₁P-hard allora NP = coNP, collasso della gerarchia.", topic: "Completezza & Hardness", subtopic: "TSP" },
+  { question: "Se scoprissimo che P ≠ NP, sapremmo dire se esistono o meno funzioni one-way?", answer: "NO", reason: "L'esistenza di funzioni one-way richiede P ≠ UP. P ≠ NP non implica P ≠ UP.", topic: "Crittografia & Quantistica", subtopic: "Funzioni One-Way" },
+  { question: "Supponiamo che P ⊂ Σ₃P. È vero che 2-SAT non è Σ₃P-completo?", answer: "SI", reason: "2-SAT appartiene a P. Se P ⊂ Σ₃P, 2-SAT non può essere Σ₃P-hard senza collasso della gerarchia.", topic: "Gerarchia Polinomiale", subtopic: "Completezza" },
+  { question: "È falso che Σ₁P ⊆ Σ₃P?", answer: "NO", reason: "Vale la catena Σ₁P ⊆ Σ₂P ⊆ Σ₃P.", topic: "Gerarchia Polinomiale", subtopic: "Catena Σ/Π" },
+  { question: "È falso che coNP ⊆ Π₃P?", answer: "NO", reason: "coNP = Π₁P e vale Π₁P ⊆ Π₂P ⊆ Π₃P.", topic: "Gerarchia Polinomiale", subtopic: "Catena Σ/Π" },
+  { question: "PP ⊂ Π₃P?", answer: "ALTRO", reason: "Non si sa. Non è nota alcuna relazione di contenimento tra PP e Π₃P.", topic: "Classi Probabilistiche", subtopic: "PP" },
+  { question: "DP non è strettamente contenuto in Π₁P?", answer: "SI", reason: "Π₁P ⊆ DP. Quindi DP non può essere strettamente contenuto in Π₁P.", topic: "Classi Base", subtopic: "DP" },
+  { question: "Un problema risolubile in spazio f(n) non può essere risolto in spazio (1/601)f(n) + 2?", answer: "NO", reason: "Per il teorema dello speedup lineare, SPACE(f(n)) = SPACE(ε·f(n)+2) per ogni ε > 0. Qui ε = 1/601.", topic: "PSPACE & Spazio", subtopic: "Speedup Spazio" },
+  { question: "Esistono problemi risolubili nondeterministicamente in spazio n che non sono risolubili deterministicamente in tempo k²ⁿ?", answer: "NO", reason: "Per il teorema di simulazione: NSPACE(n) ⊆ TIME(k^(log n + n)) ⊆ TIME(k²ⁿ).", topic: "PSPACE & Spazio", subtopic: "Simulazione" },
+  { question: "Dire se esiste una riduzione da coQSAT₁ a 3-Col", answer: "ALTRO", reason: "Solo se Σ₁P = Π₁P. coQSAT₁ è Π₁P-completo e 3-Col è Σ₁P-completo. Implicherebbe collasso al livello 1.", topic: "Riduzioni", subtopic: "Riduzioni/Collasso" },
+  { question: "I problemi risolubili in tempo polinomiale con un algoritmo quantistico a errore limitato richiedono su un calcolatore tradizionale spazio O(n^k)", answer: "SI", reason: "BQP ⊆ PSPACE. Quindi possono essere risolti con spazio polinomiale O(n^k).", topic: "Crittografia & Quantistica", subtopic: "BQP" },
+  { question: "Dire se PH non è strettamente contenuto in BPP", answer: "SI", reason: "BPP ⊆ Σ₂P ⊆ PH. Quindi PH non è contenuto in BPP.", topic: "Classi Probabilistiche", subtopic: "BPP/PH" },
+  { question: "Supponiamo che coQSAT₂ sia riducibile a QSAT₁. Dire se NP non è strettamente contenuto in DP", answer: "SI", reason: "Implicherebbe collasso al livello 1: NP = DP.", topic: "Riduzioni", subtopic: "Riduzioni/Collasso" },
+  { question: "Dire se Π₁P ⊆ coNP", answer: "SI", reason: "Per definizione Π₁P = coNP.", topic: "Gerarchia Polinomiale", subtopic: "Catena Σ/Π" },
+  { question: "Dire se 3-EXP non è strettamente contenuto in BPP", answer: "SI", reason: "BPP ⊆ Σ₂P ⊆ PH ⊆ PSPACE ⊆ EXP ⊂ 3-EXP. Quindi 3-EXP >> BPP.", topic: "Classi Probabilistiche", subtopic: "BPP" },
+  { question: "Supponiamo che coQSAT₂ sia riducibile a QSAT₁. Dire se Clique è EXP-completo", answer: "ALTRO", reason: "Solo se PH = PSPACE = EXP. Clique appartiene a PH, per essere EXP-completo dovrebbe inoltre valere PH = PSPACE = EXP.", topic: "Completezza & Hardness", subtopic: "EXP-completi" },
+  { question: "Dire se Clique ∈ Σ₁P", answer: "SI", reason: "Clique ∈ NP e NP = Σ₁P.", topic: "Completezza & Hardness", subtopic: "NP-completi" },
+  { question: "È vero che 3-Col non appartiene a Σ₁P", answer: "NO", reason: "3-Col ∈ NP e NP = Σ₁P.", topic: "Completezza & Hardness", subtopic: "NP-completi" },
+  { question: "Un problema risolubile in spazio f(n) può essere risolto in spazio (1/150)f(n) + 2?", answer: "SI", reason: "Per il teorema dello speedup lineare, SPACE(f(n)) = SPACE(ε·f(n)+2). ε = 1/150.", topic: "PSPACE & Spazio", subtopic: "Speedup Spazio" },
+  { question: "Se un problema può essere risolto nondeterministicamente in tempo 2ⁿ allora può essere risolto con un algoritmo deterministico in spazio 2ⁿ", answer: "SI", reason: "NTIME(2ⁿ) ⊆ NSPACE(2ⁿ). Per Savitch, NSPACE(2ⁿ) ⊆ DSPACE(2^(2n)), quindi certamente in spazio esponenziale.", topic: "PSPACE & Spazio", subtopic: "Savitch" },
+  { question: "Dire se PH = 4-EXP", answer: "NO", reason: "PH ⊆ PSPACE ⊆ EXP ⊂ 2EXP ⊂ 3EXP ⊂ 4EXP. Nessuna uguaglianza nota.", topic: "Classi Esponenziali", subtopic: "kEXP" },
+  { question: "Dire se Π₄P ⊆ Π₁P", answer: "ALTRO", reason: "Solo se Π₄P = Π₁P. Π₁P ⊆ Π₄P. Il contenimento inverso implicherebbe collasso della gerarchia.", topic: "Gerarchia Polinomiale", subtopic: "Catena Σ/Π" },
+  { question: "È falso che 4-EXP ⊆ Σ₃P", answer: "SI", reason: "Σ₃P ⊆ PH ⊆ PSPACE ⊆ EXP ⊂ 4-EXP, quindi 4-EXP non è contenuta in Σ₃P.", topic: "Classi Esponenziali", subtopic: "kEXP" },
+  { question: "Assumiamo che Σ₁P e Π₁P coincidano. È falso che coNP ⊆ PP", answer: "NO", reason: "Se Σ₁P = Π₁P collasso al livello 1: coNP = NP = PH. NP ⊆ PP, quindi anche coNP ⊆ PP.", topic: "Classi Probabilistiche", subtopic: "PP/Collasso" },
+  { question: "Un problema risolubile in spazio f(n) non può essere risolto in spazio (1/722)f(n) + 2?", answer: "NO", reason: "Per il teorema dello speedup lineare, per ogni ε > 0 vale SPACE(f(n)) = SPACE(ε·f(n)+2). ε = 1/722.", topic: "PSPACE & Spazio", subtopic: "Speedup Spazio" },
+  { question: "Esistono linguaggi accettati da MdT nondeterministiche ma non sono in RE?", answer: "NO", reason: "Se una MdT (qualsiasi) accetta un linguaggio L, allora L ∈ RE.", topic: "Decidibilità & RE", subtopic: "RE/coRE" },
+  { question: "Dire se Geography appartiene a PP", answer: "ALTRO", reason: "Solo se PSPACE = PP. Geography ∈ PSPACE e PP ⊆ PSPACE. Non si sa se PSPACE ⊆ PP.", topic: "Classi Probabilistiche", subtopic: "PP" },
+  { question: "È vero che QSAT₁ non è L-hard?", answer: "NO", reason: "QSAT₁ è NP-completo. L ⊆ P ⊆ NP, quindi ogni problema di L si riduce a QSAT₁. È L-hard.", topic: "Completezza & Hardness", subtopic: "Hardness" },
+  { question: "Dire se QSAT è P-hard", answer: "SI", reason: "QSAT è PSPACE-completo e P ⊆ PSPACE. Ogni problema di P si riduce a QSAT. Quindi è P-hard.", topic: "Completezza & Hardness", subtopic: "PSPACE-completi" },
+  { question: "Dire se PSPACE ≠ 4-EXP", answer: "SI", reason: "PSPACE ⊆ EXP ⊂ 4-EXP, quindi PSPACE è strettamente più piccolo di 4-EXP.", topic: "Classi Esponenziali", subtopic: "PSPACE/kEXP" },
+  { question: "Esistono problemi risolubili nondeterministicamente in spazio 2 log n che non sono risolubili deterministicamente in spazio (2 log n)²?", answer: "NO", reason: "Per Savitch: NSPACE(f(n)) ⊆ SPACE(f(n)²). Quindi NSPACE(2 log n) ⊆ SPACE((2 log n)²).", topic: "PSPACE & Spazio", subtopic: "Savitch" },
+  { question: "Supponiamo che esista una riduzione da SCHOENFINKEL-BERNAYS SAT a QSAT₃. Dire se coNP ⊆ L", answer: "NO", reason: "SCHOENFINKEL-BERNAYS SAT è NEXP-completo, QSAT₃ è Σ₃P-completo. La riduzione implicherebbe NEXP = Σ₃P e PH=PSPACE=EXP=NEXP. Ma L ⊆ P ⊂ EXP, quindi coNP ≠ L.", topic: "Classi Esponenziali", subtopic: "NEXP" },
+  { question: "Dire se PSPACE non è strettamente contenuto in Π₂P", answer: "SI", reason: "Π₂P ⊆ PH ⊆ PSPACE, quindi PSPACE NON è strettamente contenuto in Π₂P ma è strettamente più grande.", topic: "PSPACE & Spazio", subtopic: "PSPACE/PH" },
+  { question: "Dire se coQSAT₃ appartiene a Π₃P", answer: "SI", reason: "coQSAT₃ è Π₃P-completo, quindi appartiene sicuramente a Π₃P.", topic: "Gerarchia Polinomiale", subtopic: "QSAT" },
+  { question: "Sia L un problema in PP. È noto un metodo per ridurre la probabilità di errore sotto una soglia prefissata in tempo polinomiale?", answer: "NO", reason: "Per PP non esiste una tecnica generale per ridurre la probabilità di errore come in BPP; il conteggio della maggioranza richiede tempo esponenziale.", topic: "Classi Probabilistiche", subtopic: "PP/BPP" },
+  { question: "Dire se Tsp(D) è NL-completo", answer: "ALTRO", reason: "Solo se NP = NL. Tsp(D) è NP-completo e NL ⊆ P ⊆ NP.", topic: "Completezza & Hardness", subtopic: "TSP" },
+  { question: "È falso che PSPACE ⊆ NEXP?", answer: "NO", reason: "PSPACE ⊆ EXP ⊆ NEXP, quindi PSPACE è sicuramente contenuto in NEXP.", topic: "Classi Esponenziali", subtopic: "NEXP" },
+  { question: "Dire se PSPACE non è strettamente contenuto in Π₂P", answer: "SI", reason: "Π₂P ⊆ PH ⊆ PSPACE, quindi PSPACE NON è strettamente contenuto in Π₂P.", topic: "PSPACE & Spazio", subtopic: "PSPACE/PH" },
+  { question: "Dire se esiste una riduzione da Sat-Unsat a coQSAT₃", answer: "SI", reason: "coQSAT₃ è Π₃P-completo, Sat-Unsat è DP-completo e DP ⊆ Π₃P. Per la hardness di coQSAT₃ la riduzione esiste.", topic: "Riduzioni", subtopic: "DP" },
+  { question: "Sia L un problema in BPP. Dire se la probabilità di errore può essere ridotta sotto una soglia prefissata in tempo polinomiale", answer: "SI", reason: "Per BPP è sempre possibile ridurre la probabilità di errore aumentando il numero di esecuzioni.", topic: "Classi Probabilistiche", subtopic: "BPP" },
+  { question: "Supponiamo che Π₁P = Π₄P. Dire se NEXP ⊆ Π₁P", answer: "ALTRO", reason: "Solo se NEXP = coNP = NP. Se Π₁P = Π₄P allora NP = coNP = PH con collasso al livello 1.", topic: "Classi Esponenziali", subtopic: "NEXP/Collasso" },
+  { question: "Esistono problemi non risolubili in spazio n² ma risolubili in spazio n² · 2 log n?", answer: "SI", reason: "Per Space Hierarchy: SPACE(n²) ⊂ SPACE(n² · log n) = SPACE(n² · 2log n).", topic: "PSPACE & Spazio", subtopic: "Gerarchia Spazio" },
+  { question: "Dire se QSAT appartiene a Π₂P", answer: "ALTRO", reason: "Solo se PSPACE = Π₂P. QSAT ∈ PSPACE e Π₂P ⊆ PSPACE. Se QSAT ∈ Π₂P si avrebbe collasso al livello 2.", topic: "Gerarchia Polinomiale", subtopic: "QSAT" },
+  { question: "Supponiamo che PH = EXP. Dire se Max Flow è PH-completo", answer: "NO", reason: "Dalla supposizione PH = EXP = PSPACE. Max Flow ∈ P e P ⊂ EXP = PH, quindi non è PH-hard.", topic: "Completezza & Hardness", subtopic: "Hardness" },
+  { question: "Dire se Σ₄P ⊂ Σ₃P", answer: "NO", reason: "Σ₃P ⊆ Σ₄P.", topic: "Gerarchia Polinomiale", subtopic: "Catena Σ/Π" },
+  { question: "È falso che Σ₃P ⊆ Π₄P?", answer: "NO", reason: "Σ₃P ⊆ Π₄P.", topic: "Gerarchia Polinomiale", subtopic: "Catena Σ/Π" },
+  { question: "È vero che QSAT₃ non è coNP-hard?", answer: "NO", reason: "QSAT₃ è Σ₃P-completo e coNP ⊆ Σ₃P. Quindi QSAT₃ è anche hard per coNP.", topic: "Completezza & Hardness", subtopic: "PSPACE-completi" },
+  { question: "Un problema risolubile con 5 nastri in tempo f(n) non può essere risolto in tempo f(n)² con 1 nastro solo", answer: "NO", reason: "Per il teorema di speedup multi-nastro: k nastri in f(n) → 1 nastro in f(n)². k = 5.", topic: "PSPACE & Spazio", subtopic: "Speedup" },
+  { question: "Dire se esiste una riduzione da QSAT a QSAT₃", answer: "ALTRO", reason: "Solo se Π₃P = PSPACE. QSAT è PSPACE-completo, QSAT₃ è Π₃P-completo. Se esistesse, Π₃P = PSPACE.", topic: "Riduzioni", subtopic: "QSAT" },
+  { question: "Un problema risolubile in spazio f(n) non può essere risolto in spazio (1/345)f(n) + 2", answer: "NO", reason: "Speedup lineare: SPACE(f(n)) = SPACE(ε·f(n)+2) per ogni ε > 0. ε = 1/345.", topic: "PSPACE & Spazio", subtopic: "Speedup Spazio" },
+  { question: "Supponiamo che Σ₂P = PH. È vero che non esistono riduzioni da QSAT₄ a coQSAT₄?", answer: "NO", reason: "Se Σ₂P = PH la gerarchia collassa al livello 2: Π₂P = Σ₂P = Π₄P = Σ₄P = PH. La riduzione esiste perché tra problemi completi per la stessa classe.", topic: "Gerarchia Polinomiale", subtopic: "Collasso PH" },
+  { question: "Le riduzioni per i function problems sono come quelle per i problemi di decisione", answer: "NO", reason: "Nei function problems servono due funzioni diverse: R per trasformare l'istanza e S per trasformare il certificato.", topic: "Riduzioni", subtopic: "Function Problems" },
+  { question: "È vero che QSAT₁ non è NP-completo?", answer: "NO", reason: "QSAT₁ è Σ₁P-completo e Σ₁P = NP.", topic: "Completezza & Hardness", subtopic: "NP-completi" },
+  { question: "Dire se NEXP ⊂ PSPACE", answer: "ALTRO", reason: "Solo se NEXP = PSPACE. PSPACE ⊆ EXP ⊆ NEXP, altrimenti inclusioni strette.", topic: "Classi Esponenziali", subtopic: "NEXP" },
+  { question: "Se un problema può essere risolto nondeterministicamente in spazio 2n allora può essere risolto con un algoritmo deterministico in spazio (2n)²", answer: "SI", reason: "Per il corollario di Savitch: NSPACE(2n) ⊂ SPACE((2n)²).", topic: "PSPACE & Spazio", subtopic: "Savitch" },
+  { question: "Dire se QSAT è 2-EXP-completo", answer: "NO", reason: "QSAT è PSPACE-completo e PSPACE ⊆ EXP ⊂ 2-EXP, quindi non è 2-EXP-hard.", topic: "Completezza & Hardness", subtopic: "PSPACE-completi" },
+  { question: "Dire se PSPACE ⊂ NPSPACE", answer: "NO", reason: "Per il corollario di Savitch: PSPACE = NPSPACE.", topic: "PSPACE & Spazio", subtopic: "Savitch" },
+  { question: "Dire se coQSAT₄ è riducibile a HAMILTON PATH", answer: "ALTRO", reason: "Solo se NP = coNP. coQSAT₄ ∈ Π₄P e HAMILTON PATH ∈ Σ₁P. Se Σ₁P = Π₄P la gerarchia collasserebbe al livello 1.", topic: "Riduzioni", subtopic: "Riduzioni/Collasso" },
+  { question: "Dire se Primes è riducibile a Tsp(D)", answer: "SI", reason: "Primes ∈ P e Tsp(D) è NP-completo. P ⊆ NP, ogni problema in P si riduce a ogni NP-completo.", topic: "Riduzioni", subtopic: "P→NP" },
+  { question: "Dire se 3-Sat appartiene a Π₂P", answer: "SI", reason: "3-Sat ∈ Σ₁P e Σ₁P ⊆ Π₂P, quindi 3-Sat ∈ Π₂P.", topic: "Gerarchia Polinomiale", subtopic: "Catena Σ/Π" },
+  { question: "Dire se i test di soddisfacibilità di knowledge base SHOIQ (OWL-2) ammettono disqualifiers succinti", answer: "NO", reason: "SHOIQ è 2-EXP-completo. I disqualifiers succinti sono tipici di coNP. coNP ⊆ PH ⊆ EXP ⊆ 2-EXP, non garantisce certificati succinti.", topic: "Classi Esponenziali", subtopic: "NEXP/2EXP" },
+  { question: "Dire se CIRC SAT è riducibile a coQSAT₃", answer: "SI", reason: "CIRC SAT è Σ₂P-completo e coQSAT₃ è Π₃P-completo. Σ₂P ⊆ Π₃P, quindi la riduzione esiste.", topic: "Riduzioni", subtopic: "Riduzioni Corrette" },
+  { question: "Per ripristinare in ambito quantistico la complessità classica degli attacchi a forza bruta alla crittografia asimmetrica, basta raddoppiare la lunghezza delle chiavi", answer: "SI", reason: "Gli attacchi a forza bruta sono in FNP ⊆ NP. Con Grover si ottiene speedup quadratico: O(2^n) → O(2^{n/2}). Raddoppiare n ripristina la complessità.", topic: "Crittografia & Quantistica", subtopic: "Grover/Crittografia" },
+  { question: "Supponiamo che EXP ⊂ NEXP. È vero che HAMILTON PATH non è Π₂P-completo?", answer: "ALTRO", reason: "HamiltonPath è NP-completo. Se fosse Π₂P-completo si avrebbe NP = Π₂P, collasso al livello 1. EXP ⊂ NEXP non determina direttamente questa relazione.", topic: "Completezza & Hardness", subtopic: "Hardness" },
+  { question: "Supponiamo che EXP ⊆ NEXP. È vero che HAMILTON PATH non è Σ₂P-completo?", answer: "NO", reason: "Solo se NP = coNP. HAMILTON PATH è NP-completo e NP ⊆ Π₂P. Per essere Π₂P-completo dovrebbe essere hard, implicando NP = coNP.", topic: "Completezza & Hardness", subtopic: "Hardness" },
+  { question: "È vero che 2-COL non può essere deciso da una MdT nondeterministica in spazio polinomiale?", answer: "NO", reason: "2-COL ∈ P ⊆ NP ⊆ PSPACE ⊆ NPSPACE, quindi è certamente decidibile in NPSPACE.", topic: "PSPACE & Spazio", subtopic: "Det/Nondet" },
+  { question: "I problemi risolubili in tempo polinomiale con un algoritmo quantistico a errore limitato richiedono - su un calcolatore tradizionale - spazio O(2ⁿ)", answer: "NO", reason: "BQP ⊆ PSPACE. Quindi possono essere risolti con spazio polinomiale O(n^k), non esponenziale.", topic: "Crittografia & Quantistica", subtopic: "BQP" },
+  { question: "Esistono problemi non risolubili in n³ ma risolubili in tempo (2n+1)⁹?", answer: "SI", reason: "Per Time Hierarchy Theorem: TIME(f(n)) ⊂ TIME(f(2n+1)³). Con f(n)=n³ si ha TIME(n³) ⊂ TIME((2n+1)⁹).", topic: "Classi Base", subtopic: "Gerarchia Tempo" },
+  { question: "Dire se 3-COL appartiene a Σ₂P", answer: "SI", reason: "3-COL ∈ NP = Σ₁P e Σ₁P ⊆ Σ₂P.", topic: "Gerarchia Polinomiale", subtopic: "NP in PH" },
+  { question: "Dire se Σ₁P ⊂ 3-EXP", answer: "SI", reason: "Σ₁P = NP ⊆ PH ⊆ PSPACE ⊆ EXP ⊂ 2EXP ⊂ 3EXP. Inclusione stretta.", topic: "Classi Esponenziali", subtopic: "kEXP" },
+  { question: "Dire se CLIQUE è PH-hard", answer: "ALTRO", reason: "CLIQUE è NP-completo. Sarebbe PH-hard solo se PH = NP. Senza tale collasso non si può affermare.", topic: "Completezza & Hardness", subtopic: "Hardness" },
+  { question: "Assumiamo che NL e BPP coincidano. Dire se coQSAT₁ è BPP-hard", answer: "SI", reason: "NL ⊆ P ⊆ BPP. Da NL = BPP segue P = BPP. coQSAT₁ è coNP-completo. Ogni problema in BPP (=P) si riduce a coQSAT₁. È BPP-hard.", topic: "Classi Probabilistiche", subtopic: "BPP/Collasso" },
+  { question: "Dire se Hamilton Path può essere risolto in tempo O(2^{n/2}) con un algoritmo quantistico", answer: "SI", reason: "Hamilton Path ∈ NP. Con Grover si effettua ricerca su 2ⁿ certificati in O(2^{n/2}). Ogni problema in NP può essere risolto in O(2^{n/2}·poly(n)).", topic: "Crittografia & Quantistica", subtopic: "Grover/Crittografia" },
+  { question: "Se PH = EXP è vero che PH collassa ad un livello di gerarchia finito?", answer: "SI", reason: "EXP ha problemi completi (Succinct Circuit Value, SHOIQ). PH non ha problemi completi a meno che non collassi. Se PH = EXP eredita problemi completi, quindi collassa a un livello finito (Teorema 17.11).", topic: "Gerarchia Polinomiale", subtopic: "Collasso PH" },
+  { question: "Dire se TIME(n³) ⊆ TIME((2n + 1)⁹)", answer: "NO", reason: "Per Time Hierarchy Theorem TIME(n³) ⊂ TIME((2n+1)⁹) con inclusione STRETTA. L'affermazione con ⊆ (non stretta) è però vera, ma l'inclusione corretta è stretta.", topic: "Classi Base", subtopic: "Gerarchia Tempo" },
+  { question: "È falso dire che P ⊆ PH?", answer: "NO", reason: "P ⊆ NP ⊆ PH. L'affermazione \"P ⊆ PH\" è vera; dire che è falsa è errato.", topic: "Gerarchia Polinomiale", subtopic: "PH" },
+  { question: "Dire se QSAT ∈ EXP", answer: "SI", reason: "QSAT è PSPACE-completo e PSPACE ⊆ EXP. Quindi QSAT ∈ EXP.", topic: "Completezza & Hardness", subtopic: "PSPACE-completi" },
+  { question: "È vero che QSAT₁ non appartiene a 2EXP?", answer: "NO", reason: "QSAT₁ è Σ₁P-completo e Σ₁P ⊆ NP ⊆ PH ⊆ PSPACE ⊆ EXP ⊂ 2EXP. Appartiene certamente a 2EXP.", topic: "Classi Esponenziali", subtopic: "kEXP" },
+  { question: "Dire se Clique si può risolvere in O(2ⁿᐟ²)", answer: "SI", reason: "Clique è NP-completo. Per speedup quantistico (Grover) i problemi in NP possono essere risolti in O(2^{n/2}).", topic: "Crittografia & Quantistica", subtopic: "Grover/Crittografia" },
+  { question: "Dire se Π₄P ⊆ L", answer: "ALTRO", reason: "L ⊆ NP ⊆ Π₄P. L'inclusione inversa Π₄P ⊆ L richiederebbe un forte collasso L = Π₄P.", topic: "Gerarchia Polinomiale", subtopic: "L/NL" },
+  { question: "Sia L un problema in PP. È noto un metodo per ridurre la probabilità di errore sotto una soglia prefissata in tempo polinomiale?", answer: "NO", reason: "Per PP stimare la maggioranza esatta richiede tempo esponenziale. Non esiste amplificazione dell'errore in tempo polinomiale come in BPP.", topic: "Classi Probabilistiche", subtopic: "PP/BPP" },
+  { question: "Esistono linguaggi che sono accettati da MdT nondeterministiche ma non sono in RE?", answer: "NO", reason: "Ogni linguaggio accettato da una MdT nondeterministica è semidecidibile, quindi appartiene a RE per definizione.", topic: "Decidibilità & RE", subtopic: "RE/coRE" },
+  { question: "Dire se Π₄P ⊂ DP", answer: "NO", reason: "P ⊆ NP ⊆ DP ⊆ … ⊆ Π₄P. DP ⊂ Π₄P, non il contrario.", topic: "Classi Base", subtopic: "DP" },
+  { question: "Dire se Validity è P-Hard", answer: "SI", reason: "Validity è coNP-completo. P ⊆ coNP e ogni problema in coNP si riduce a Validity. Quindi è P-hard.", topic: "Completezza & Hardness", subtopic: "coNP-completi" },
+  { question: "È vero che SCHOENFINKEL-BERNAYS SAT non è Σ₁P-Hard?", answer: "NO", reason: "SCHOENFINKEL-BERNAYS SAT è NEXP-completo, quindi NEXP-hard. Σ₁P ⊆ NEXP, quindi è anche Σ₁P-hard.", topic: "Classi Esponenziali", subtopic: "NEXP" },
+  { question: "Dire se EXP ⊆ 4EXP", answer: "NO", reason: "EXP ⊂ 2EXP ⊂ 3EXP ⊂ 4EXP. L'inclusione è vera e STRETTA. La risposta è NO perché la risposta corretta richiederebbe ⊂ e non solo ⊆.", topic: "Classi Esponenziali", subtopic: "kEXP" },
+  { question: "È falso dire che DP ⊆ Σ₃P?", answer: "NO", reason: "DP ⊆ Pⁿᵖ ⊆ Σ₂P ⊆ Σ₃P, quindi DP ⊆ Σ₃P.", topic: "Classi Base", subtopic: "DP" },
+  { question: "Dire se 3-Coloring è Π₂P-completo", answer: "ALTRO", reason: "Solo se Σ₁P = Π₂P. 3-Coloring è Σ₁P-completo e Σ₁P ⊆ Π₂P. Affinché sia Π₂P-completo servirebbe Σ₁P = Π₂P.", topic: "Completezza & Hardness", subtopic: "NP-completi" },
+  { question: "Dire se L e NL coincidono", answer: "ALTRO", reason: "L ⊆ NL, ma non è noto se L = NL o L ⊂ NL.", topic: "Classi Base", subtopic: "L/NL" },
+  { question: "Dire se SCHOENFINKEL-BERNAYS SAT è Σ₃P-completo", answer: "ALTRO", reason: "Solo se Σ₃P = NEXP. SCHOENFINKEL-BERNAYS SAT è NEXP-completo e Σ₃P ⊆ NEXP. La completezza richiede Σ₃P = NEXP.", topic: "Classi Esponenziali", subtopic: "NEXP" },
+  { question: "Dire se UP ⊆ DP", answer: "SI", reason: "UP ⊆ Σ₁P e Σ₁P ⊆ DP, quindi UP ⊆ DP.", topic: "Classi Base", subtopic: "UP/DP" },
+  { question: "È falso dire che PSPACE ⊆ NEXP", answer: "NO", reason: "PSPACE ⊆ EXP ⊆ NEXP, quindi PSPACE è contenuto in NEXP.", topic: "Classi Esponenziali", subtopic: "NEXP" },
+  { question: "Supponiamo che Π₂P ⊂ EXP. È vero che PRIMES non è EXP-hard?", answer: "SI", reason: "Primes ∈ P. Se fosse EXP-hard avremmo EXP ⊆ P, cioè EXP = P, in contraddizione. Quindi Primes non è EXP-hard.", topic: "Completezza & Hardness", subtopic: "Hardness" },
+  { question: "Dire se 4EXP ≠ L", answer: "SI", reason: "L ⊆ NL ⊆ NP ⊆ EXP ⊂ 4EXP. L è strettamente contenuto in 4EXP.", topic: "Classi Esponenziali", subtopic: "kEXP" },
+  { question: "Dire se SCHOENFINKEL-BERNAYS SAT può essere deciso in tempo polinomiale con errore limitato da una MdT quantistica", answer: "ALTRO", reason: "SCHOENFINKEL-BERNAYS SAT è NEXP-completo. Per essere in BQP dovrebbe valere NEXP = BQP, cosa non nota.", topic: "Crittografia & Quantistica", subtopic: "BQP" },
+  { question: "Le riduzioni per i function problems hanno qualcosa in più di quelle per i problemi di decisione?", answer: "SI", reason: "Nei function problems serve anche una funzione S che trasforma una soluzione di R(x) in una soluzione per x.", topic: "Riduzioni", subtopic: "Function Problems" },
+  { question: "È vero che 2SAT non appartiene a DP?", answer: "NO", reason: "2SAT ∈ P e P ⊆ DP, quindi 2SAT appartiene a DP.", topic: "Classi Base", subtopic: "DP" },
+  { question: "Supponiamo che Π₂P ⊂ EXP. È vero che PRIMES non è EXP-hard?", answer: "SI", reason: "Primes ∈ P. Se fosse EXP-hard avremmo EXP ⊆ P, contraddizione. Primes non è EXP-hard.", topic: "Completezza & Hardness", subtopic: "Hardness" },
+  { question: "Se scoprissimo che P ≠ NP, sapremmo dire se esistono o meno funzioni one-way?", answer: "NO", reason: "L'esistenza di funzioni one-way richiede P ≠ UP. Sapere P ≠ NP non implica P ≠ UP.", topic: "Crittografia & Quantistica", subtopic: "Funzioni One-Way" },
+];
+
+// State
+let quizState = {
+  questions: [],
+  current: 0,
+  wrong: [],
+  phase: 1,
+  firstWrong: new Set(),
+  firstCorrect: new Set(),
+  started: false
+};
+let summaryFilter = 'all';
+let answerFilter = 'SI';
+let topicQuizQuestions = null;
+
+const STORAGE_KEY = 'complessita_checkpoint';
+
+// STORAGE
+function saveCheckpoint() {
+  const cp = {
+    questions: quizState.questions.map(q => q.question),
+    current: quizState.current,
+    wrong: quizState.wrong.map(q => q.question),
+    phase: quizState.phase,
+    firstWrong: [...quizState.firstWrong],
+    firstCorrect: [...quizState.firstCorrect],
+    ts: Date.now()
+  };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cp)); } catch(e){}
+}
+function loadCheckpoint() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch(e) { return null; }
+}
+function clearCheckpoint() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// SCREENS
+function goScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'summary') renderSummary();
+  if (id === 'topics') renderTopics();
+  if (id === 'answers') renderAnswers('SI');
+  if (id === 'rules') renderRules();
+  if (id === 'home') renderHomeStats();
+}
+
+function renderHomeStats() {
+  const cp = loadCheckpoint();
+  if (cp && cp.current > 0) {
+    document.getElementById('homeStats').style.display = 'flex';
+    document.getElementById('statDone').textContent = cp.current;
+    document.getElementById('statWrong').textContent = cp.firstWrong ? cp.firstWrong.length : 0;
+  }
+}
+
+// QUIZ START
+function startQuiz() {
+  const cp = loadCheckpoint();
+  if (cp && cp.current > 0 && cp.current < cp.questions.length) {
+    document.getElementById('checkpointInfo').textContent =
+      `Eri alla domanda ${cp.current + 1} di ${cp.questions.length} (fase ${cp.phase}). Vuoi continuare?`;
+    document.getElementById('checkpointModal').classList.add('show');
+  } else {
+    startFresh();
+  }
+}
+
+function startFresh() {
+  document.getElementById('checkpointModal').classList.remove('show');
+  clearCheckpoint();
+  quizState = {
+    questions: shuffle(QUESTIONS),
+    current: 0,
+    wrong: [],
+    phase: 1,
+    firstWrong: new Set(),
+    firstCorrect: new Set(),
+    started: true
+  };
+  topicQuizQuestions = null;
+  document.getElementById('quizTitle').textContent = 'Quiz Completo';
+  goScreen('quiz');
+  showQuestion();
+}
+
+function resumeFromCheckpoint() {
+  document.getElementById('checkpointModal').classList.remove('show');
+  const cp = loadCheckpoint();
+  if (!cp) { startFresh(); return; }
+  // Rebuild question objects from saved question strings
+  const qMap = {};
+  QUESTIONS.forEach(q => qMap[q.question] = q);
+  quizState = {
+    questions: cp.questions.map(q => qMap[q]).filter(Boolean),
+    current: cp.current,
+    wrong: cp.wrong.map(q => qMap[q]).filter(Boolean),
+    phase: cp.phase,
+    firstWrong: new Set(cp.firstWrong),
+    firstCorrect: new Set(cp.firstCorrect),
+    started: true
+  };
+  topicQuizQuestions = null;
+  document.getElementById('quizTitle').textContent = 'Quiz Completo';
+  goScreen('quiz');
+  showQuestion();
+}
+
+function startTopicQuiz(questions, topicName) {
+  clearCheckpoint();
+  quizState = {
+    questions: shuffle(questions),
+    current: 0,
+    wrong: [],
+    phase: 1,
+    firstWrong: new Set(),
+    firstCorrect: new Set(),
+    started: true
+  };
+  topicQuizQuestions = questions;
+  document.getElementById('quizTitle').textContent = topicName;
+  goScreen('quiz');
+  showQuestion();
+}
+
+function showQuestion() {
+  const q = quizState.questions[quizState.current];
+  const total = quizState.questions.length;
+  const num = quizState.current + 1;
+  
+  document.getElementById('questionText').textContent = q.question;
+  document.getElementById('qNum').textContent = num;
+  document.getElementById('qTotal').textContent = total;
+  document.getElementById('progressFill').style.width = ((num - 1) / total * 100) + '%';
+
+  const badge = document.getElementById('phaseBadge');
+  if (quizState.phase > 1) {
+    badge.className = 'phase-badge review';
+    badge.textContent = `Ripasso #${quizState.phase - 1}`;
+  } else {
+    badge.className = 'phase-badge';
+    badge.textContent = `Giro 1`;
+  }
+
+  // Reset
+  const fb = document.getElementById('feedbackBox');
+  fb.className = 'feedback-box';
+  document.getElementById('feedbackText').textContent = '';
+  document.getElementById('feedbackReason').textContent = '';
+  document.getElementById('nextBtn').disabled = true;
+
+  ['btnSI','btnNO','btnALTRO'].forEach(id => {
+    const btn = document.getElementById(id);
+    btn.className = 'ans-btn';
+    btn.disabled = false;
+  });
+}
+
+function checkAnswer(answer) {
+  const q = quizState.questions[quizState.current];
+  ['btnSI','btnNO','btnALTRO'].forEach(id => document.getElementById(id).disabled = true);
+
+  const correct = answer === q.answer;
+  const fb = document.getElementById('feedbackBox');
+  
+  if (correct) {
+    document.getElementById('btn' + answer).classList.add('correct');
+    fb.className = 'feedback-box correct-fb show';
+    document.getElementById('feedbackIcon').textContent = '✓ Corretto!';
+    document.getElementById('feedbackText').textContent = '';
+    if (!quizState.firstWrong.has(q.question)) {
+      quizState.firstCorrect.add(q.question);
+    }
+  } else {
+    document.getElementById('btn' + answer).classList.add('wrong');
+    document.getElementById('btn' + q.answer).classList.add('correct');
+    fb.className = 'feedback-box wrong-fb show';
+    document.getElementById('feedbackIcon').textContent = '✗ Sbagliato!';
+    document.getElementById('feedbackText').textContent = `Risposta corretta: ${q.answer}`;
+    quizState.firstWrong.add(q.question);
+    quizState.firstCorrect.delete(q.question);
+    quizState.wrong.push(q);
+  }
+
+  document.getElementById('feedbackReason').textContent = q.reason;
+  document.getElementById('nextBtn').disabled = false;
+  saveCheckpoint();
+}
+
+function nextQuestion() {
+  quizState.current++;
+  if (quizState.current >= quizState.questions.length) {
+    if (quizState.wrong.length > 0) {
+      quizState.questions = shuffle(quizState.wrong);
+      quizState.wrong = [];
+      quizState.current = 0;
+      quizState.phase++;
+      showQuestion();
+    } else {
+      clearCheckpoint();
+      const score = quizState.firstCorrect.size;
+      document.getElementById('finalScore').textContent = score + '/' + QUESTIONS.length;
+      goScreen('completed');
+    }
+  } else {
+    showQuestion();
+  }
+  saveCheckpoint();
+}
+
+function exitQuiz() {
+  saveCheckpoint();
+  goScreen('home');
+}
+
+// SUMMARY
+function renderSummary() {
+  const body = document.getElementById('summaryBody');
+  const cp = loadCheckpoint();
+  const wrongSet = cp ? new Set(cp.firstWrong || []) : new Set();
+  const correctSet = cp ? new Set(cp.firstCorrect || []) : new Set();
+
+  let qs = QUESTIONS;
+  if (summaryFilter === 'wrong') qs = QUESTIONS.filter(q => wrongSet.has(q.question));
+  if (summaryFilter === 'correct') qs = QUESTIONS.filter(q => correctSet.has(q.question));
+
+  body.innerHTML = qs.map((q, i) => {
+    const cls = q.answer === 'SI' ? 'tag-si' : q.answer === 'NO' ? 'tag-no' : 'tag-altro';
+    const wc = wrongSet.has(q.question) ? '<span class="wrong-count">⚠ Sbagliata</span>' : '';
+    return `<div class="summary-item">
+      <div class="summary-q">${q.question}</div>
+      <div class="summary-ans">
+        <span class="tag ${cls}">${q.answer}</span>
+        ${wc}
+        <span style="font-size:0.72rem;color:var(--muted)">${q.topic}</span>
+      </div>
+      <div class="summary-reason">${q.reason}</div>
+    </div>`;
+  }).join('');
+
+  if (qs.length === 0) body.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted)">Nessuna domanda in questa categoria</div>';
+}
+
+function setSummaryFilter(f, btn) {
+  summaryFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSummary();
+}
+
+// TOPICS
+const TOPIC_COLORS = {
+  'Classi Base': { bg: '#2563eb20', color: '#60a5fa', badge: '#1d4ed8', text: 'P/NP' },
+  'PSPACE & Spazio': { bg: '#7c3aed20', color: '#a78bfa', badge: '#6d28d9', text: 'SPACE' },
+  'Gerarchia Polinomiale': { bg: '#059669 20', color: '#34d399', badge: '#047857', text: 'PH' },
+  'Classi Esponenziali': { bg: '#dc262620', color: '#f87171', badge: '#b91c1c', text: 'EXP' },
+  'Classi Probabilistiche': { bg: '#d9770620', color: '#fb923c', badge: '#c2410c', text: 'PP' },
+  'Riduzioni': { bg: '#0891b220', color: '#22d3ee', badge: '#0e7490', text: '≤' },
+  'Completezza & Hardness': { bg: '#db277720', color: '#f472b6', badge: '#be185d', text: 'NPC' },
+  'Decidibilità & RE': { bg: '#65a30d20', color: '#a3e635', badge: '#4d7c0f', text: 'RE' },
+  'Crittografia & Quantistica': { bg: '#f59e0b20', color: '#fcd34d', badge: '#b45309', text: 'BQP' },
+};
+
+function renderTopics() {
+  const topics = {};
+  QUESTIONS.forEach(q => {
+    if (!topics[q.topic]) topics[q.topic] = [];
+    topics[q.topic].push(q);
+  });
+
+  const body = document.getElementById('topicsBody');
+  body.innerHTML = Object.entries(topics).map(([topic, qs]) => {
+    const conf = TOPIC_COLORS[topic] || { bg:'#21262d', color:'#8b949e', badge:'#30363d', text:'?' };
+    return `<div class="topic-card" onclick="startTopicQuiz(topicsData['${topic}'],'${topic}')">
+      <div class="topic-badge" style="background:${conf.bg};color:${conf.color}">${conf.text}</div>
+      <div class="topic-info">
+        <h3>${topic}</h3>
+        <p>${qs.length} domande</p>
+      </div>
+      <span class="topic-arrow">›</span>
+    </div>`;
+  }).join('');
+}
+
+// Make topics data accessible
+const topicsData = {};
+QUESTIONS.forEach(q => {
+  if (!topicsData[q.topic]) topicsData[q.topic] = [];
+  topicsData[q.topic].push(q);
+});
+
+// ANSWERS
+function renderAnswers(filter) {
+  answerFilter = filter;
+  const qs = QUESTIONS.filter(q => q.answer === filter);
+  const body = document.getElementById('answersBody');
+  const cls = filter === 'SI' ? 'tag-si' : filter === 'NO' ? 'tag-no' : 'tag-altro';
+  body.innerHTML = qs.map(q => `<div class="answer-item">
+    <div class="answer-q">${q.question}</div>
+    <div class="summary-ans">
+      <span class="tag ${cls}">${q.answer}</span>
+      <span style="font-size:0.72rem;color:var(--muted)">${q.topic}</span>
+    </div>
+  </div>`).join('');
+  document.querySelectorAll('.ans-filter-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.ans-filter-btn.${filter.toLowerCase()}`).classList.add('active');
+}
+
+function setAnswerFilter(f, btn) {
+  renderAnswers(f);
+}
+
+// RULES
+const RULES_DATA = [
+  { cat: "Inclusioni Base", title: "Catena principale", items: [
+    "L ⊆ NL ⊆ P ⊆ NP ⊆ PSPACE ⊆ EXP ⊂ 2EXP ⊂ 3EXP ⊂ 4EXP",
+    "P ⊆ UP ⊆ NP",
+    "BPP ⊆ Σ₂P ⊆ PH ⊆ PSPACE ⊆ EXP ⊆ NEXP",
+    "NP ⊆ PP, coNP ⊆ PP",
+    "BQP ⊆ PSPACE",
+  ]},
+  { cat: "Gerarchia Polinomiale", title: "Catena Σ/Π", items: [
+    "NP = Σ₁P, coNP = Π₁P",
+    "Σₖ₋₁P ⊆ Σₖ₍P e Πₖ₋₁P ⊆ Πₖ₍P (per ogni k ≥ 1)",
+    "Σₖ₋₁P ⊆ ΠₖP e Πₖ₋₁P ⊆ ΣₖP (interlacciamento)",
+    "PH = ⋃ₖ Σₖ₍P = ⋃ₖ ΠₖP",
+    "PH ⊆ PSPACE",
+    "DP = NP ∩ coNP — contiene problemi come Sat-Unsat",
+    "P ⊆ NP ⊆ DP ⊆ … (DP più in alto di NP nella gerarchia)",
+  ]},
+  { cat: "Teorema di Savitch", title: "NPSPACE = PSPACE", items: [
+    "NSPACE(f(n)) ⊆ SPACE(f(n)²) per f(n) ≥ log n",
+    "Corollario: NPSPACE = PSPACE",
+    "Corollario: NSPACE(f(n)) ⊆ TIME(k^{log n + f(n)})",
+  ]},
+  { cat: "Speedup & Gerarchia", title: "Teoremi di Gerarchia", items: [
+    "Speedup spazio: SPACE(f(n)) = SPACE(ε·f(n)+2) per ogni ε > 0",
+    "Space Hierarchy: SPACE(f(n)) ⊂ SPACE(f(n)·log f(n))",
+    "Time Hierarchy: TIME(f(n)) ⊂ TIME(f(2n+1)³)",
+    "Multi-nastro speedup: k nastri in f(n) → 1 nastro in f(n)²",
+  ]},
+  { cat: "Completezza", title: "Problemi Completi Notabili", items: [
+    "QSAT₁ = SAT: Σ₁P-completo (NP-completo)",
+    "coQSAT₁: Π₁P-completo (coNP-completo)",
+    "QSAT₂: Σ₂P-completo; coQSAT₂: Π₂P-completo",
+    "QSATₖ: Σₖ₍P-completo; coQSATₖ: ΠₖP-completo",
+    "QSAT: PSPACE-completo",
+    "SCHOENFINKEL-BERNAYS SAT: NEXP-completo",
+    "SHOIQ (OWL-2): 2EXP-completo",
+    "Geography: PSPACE-completo",
+    "3-COL, 3-SAT, Clique, TSP(d), Hamilton Path: NP-completi",
+    "2-SAT, 2-COL, Max Flow, Primes: P",
+  ]},
+  { cat: "Collasso PH", title: "Condizioni di Collasso", items: [
+    "Se Σₖ₍P = Πₖ₍P allora PH collassa al livello k",
+    "Se PH ha problemi completi allora PH collassa a un livello finito",
+    "Se P = NP allora PH = P",
+    "Se NP = coNP allora PH = NP = coNP",
+  ]},
+  { cat: "Crittografia & Quantistica", title: "Classi Quantistiche", items: [
+    "BQP ⊆ PSPACE (i problemi quantistici si simulano in spazio polinomiale)",
+    "Algoritmo di Grover: ricerca in √N passi → speedup quadratico",
+    "NP si risolve in O(2^{n/2}) con Grover",
+    "Funzioni one-way esistono se e solo se P ≠ UP",
+    "P ≠ NP non implica P ≠ UP (condizioni diverse!)",
+  ]},
+  { cat: "RE & Decidibilità", title: "Semi-decidibilità", items: [
+    "RE = linguaggi accettati da MdT (deterministiche o nondeterministiche)",
+    "Validità del primo ordine ∈ RE (semi-decidibile)",
+    "Soddisfacibilità del primo ordine ∈ RE",
+    "Nessuna differenza tra MdT det. e nondet. per RE",
+  ]},
+  { cat: "Riduzioni", title: "Regole sulle Riduzioni", items: [
+    "A ≤ B: se A ∈ P e B è NP-completo allora la riduzione esiste",
+    "A ≤ B e B ≤ C ⟹ A ≤ C (transitività)",
+    "Se A è X-hard e A ≤ B allora B è X-hard",
+    "Function problems: servono due funzioni R (istanza) e S (certificato)",
+  ]},
+];
+
+function renderRules() {
+  const body = document.getElementById('rulesBody');
+  body.innerHTML = RULES_DATA.map((r, i) => `
+    <div class="rule-card">
+      <div class="rule-header" onclick="toggleRule(${i})">
+        <span class="rule-cat">${r.cat}</span>
+        <span class="rule-title">${r.title}</span>
+        <span class="rule-toggle" id="rt${i}">▼</span>
+      </div>
+      <div class="rule-body" id="rb${i}">
+        <ul>${r.items.map(it => `<li>${it}</li>`).join('')}</ul>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleRule(i) {
+  const body = document.getElementById('rb' + i);
+  const toggle = document.getElementById('rt' + i);
+  body.classList.toggle('open');
+  toggle.textContent = body.classList.contains('open') ? '▲' : '▼';
+}
+
+// Init
+renderHomeStats();
+</script>
+</body>
+</html>
